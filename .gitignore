@@ -1,0 +1,16 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+target/
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Environment & logs
+.env
+.env.local
+*.log
