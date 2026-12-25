@@ -1,23 +1,20 @@
-import { useNavigate, useParams } from "react-router-dom";
-import { useContext, useEffect } from "react";
-import { useState } from "react";
+import { useNavigate, useParams, Link } from "react-router-dom";
+import { useContext, useEffect, useState } from "react";
 import AppContext from "../Context/Context";
 import axios, { API_BASE_URL } from "../axios";
-// import UpdateProduct from "./UpdateProduct";
+
 const Product = () => {
   const { id } = useParams();
-  const { data, addToCart, removeFromCart, cart, refreshData } =
-    useContext(AppContext);
+  const { addToCart, removeFromCart, refreshData } = useContext(AppContext);
   const [product, setProduct] = useState(null);
   const [imageUrl, setImageUrl] = useState("");
+  const [added, setAdded] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
     const fetchProduct = async () => {
       try {
-        const response = await axios.get(
-          `${API_BASE_URL}/api/product/${id}`
-        );
+        const response = await axios.get(`${API_BASE_URL}/api/product/${id}`);
         setProduct(response.data);
         if (response.data.imageName) {
           fetchImage();
@@ -28,11 +25,15 @@ const Product = () => {
     };
 
     const fetchImage = async () => {
-      const response = await axios.get(
-        `${API_BASE_URL}/api/product/${id}/image`,
-        { responseType: "blob" }
-      );
-      setImageUrl(URL.createObjectURL(response.data));
+      try {
+        const response = await axios.get(
+          `${API_BASE_URL}/api/product/${id}/image`,
+          { responseType: "blob" }
+        );
+        setImageUrl(URL.createObjectURL(response.data));
+      } catch {
+        setImageUrl("");
+      }
     };
 
     fetchProduct();
@@ -41,9 +42,7 @@ const Product = () => {
   const deleteProduct = async () => {
     try {
       await axios.delete(`${API_BASE_URL}/api/product/${id}`);
-      removeFromCart(id);
-      console.log("Product deleted successfully");
-      alert("Product deleted successfully");
+      removeFromCart(Number(id));
       refreshData();
       navigate("/");
     } catch (error) {
@@ -51,80 +50,100 @@ const Product = () => {
     }
   };
 
-  const handleEditClick = () => {
-    navigate(`/product/update/${id}`);
+  const handleAddToCart = () => {
+    addToCart(product);
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1400);
   };
 
-  const handlAddToCart = () => {
-    addToCart(product);
-    alert("Product added to cart");
-  };
   if (!product) {
     return (
-      <h2 className="text-center" style={{ padding: "10rem" }}>
-        Loading...
-      </h2>
+      <section className="store-container">
+        <div className="empty-state">
+          <p>Loading product…</p>
+        </div>
+      </section>
     );
   }
+
+  const isAvailable = product.available ?? product.productAvailable;
+
   return (
-    <>
-      <div className="containers">
-        <img
-          className="left-column-img"
-          src={imageUrl}
-          alt={product.imageName}
-        />
+    <section className="store-container">
+      <Link to="/" className="back-link">
+        <i className="bi bi-arrow-left"></i> Back to store
+      </Link>
 
-        <div className="right-column">
-          <div className="product-description">
-            <span>{product.category}</span>
-            <h1>{product.name}</h1>
-            <h5>{product.brand}</h5>
-            <p>{product.desc}</p>
-          </div>
+      <div className="product-detail-layout">
+        <div className="product-detail-media">
+          {imageUrl ? (
+            <img src={imageUrl} alt={product.name} className="detail-img" />
+          ) : (
+            <div className="image-fallback detail-fallback">
+              <i className="bi bi-image"></i>
+            </div>
+          )}
+        </div>
 
-          <div className="product-price">
-            <span>{"$" + product.price}</span>
-            <button
-              className={`cart-btn ${
-                !product.available ? "disabled-btn" : ""
+        <div className="product-detail-info">
+          <div className="detail-top-meta">
+            <span className="product-category-label">{product.category}</span>
+            <span
+              className={`stock-status ${
+                isAvailable ? "in-stock" : "out-stock"
               }`}
-              onClick={handlAddToCart}
-              disabled={!product.available}
             >
-              {product.available ? "Add to cart" : "Out of Stock"}
-            </button>
-            <h6>
-              Stock Available :{" "}
-              <i style={{ color: "green", fontWeight: "bold" }}>
-                {product.stockQuantity}
-              </i>
-            </h6>
-            <p className="release-date">
-              <h6>Product listed on:</h6>
-              <i> {new Date(product.releaseDate).toLocaleDateString()}</i>
-            </p>
+              <span className="stock-dot" />
+              {isAvailable
+                ? `${product.stockQuantity} in stock`
+                : "Out of stock"}
+            </span>
           </div>
-          {/* <div className="update-button ">
+
+          <h1 className="detail-title">{product.name}</h1>
+          <p className="detail-brand">{product.brand}</p>
+
+          <div className="detail-price">
+            ${Number(product.price).toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </div>
+
+          <p className="detail-desc">{product.desc}</p>
+
+          <div className="detail-actions">
             <button
-              className="btn btn-primary"
               type="button"
-              onClick={handleEditClick}
+              className="primary-cta-btn"
+              onClick={handleAddToCart}
+              disabled={!isAvailable}
             >
-              Update
+              {!isAvailable
+                ? "Out of stock"
+                : added
+                ? "Added to bag"
+                : "Add to bag"}
             </button>
-        
+
             <button
-              className="btn btn-primary"
               type="button"
+              className="ghost-danger-btn"
               onClick={deleteProduct}
             >
               Delete
             </button>
-          </div> */}
+          </div>
+
+          <div className="detail-footnote">
+            Listed on{" "}
+            {product.releaseDate
+              ? new Date(product.releaseDate).toLocaleDateString()
+              : "—"}
+          </div>
         </div>
       </div>
-    </>
+    </section>
   );
 };
 

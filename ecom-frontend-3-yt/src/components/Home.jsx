@@ -4,128 +4,220 @@ import axios from "axios";
 import { API_BASE_URL } from "../axios";
 import AppContext from "../Context/Context";
 
-const Home = ({ selectedCategory }) => {
+const CATEGORIES = [
+  "All",
+  "Laptop",
+  "Headphone",
+  "Mobile",
+  "Electronics",
+  "Toys",
+  "Fashion",
+];
+
+const Home = ({ selectedCategory, onSelectCategory }) => {
   const { data, isError, addToCart, refreshData } = useContext(AppContext);
   const [products, setProducts] = useState([]);
-  const [isDataFetched, setIsDataFetched] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [addedId, setAddedId] = useState(null);
 
   useEffect(() => {
-    if (!isDataFetched) {
-      refreshData();
-      setIsDataFetched(true);
-    }
-  }, [refreshData, isDataFetched]);
+    refreshData();
+  }, []);
 
   useEffect(() => {
-    if (data && data.length > 0) {
-      const fetchImagesAndUpdateProducts = async () => {
-        const updatedProducts = await Promise.all(
-          data.map(async (product) => {
-            try {
-              const response = await axios.get(
-                `${API_BASE_URL}/api/product/${product.id}/image`,
-                { responseType: "blob" }
-              );
-              const imageUrl = URL.createObjectURL(response.data);
-              return { ...product, imageUrl };
-            } catch (error) {
-              console.error(
-                "Error fetching image for product ID:",
-                product.id,
-                error
-              );
-              return { ...product, imageUrl: "placeholder-image-url" };
-            }
-          })
-        );
+    let active = true;
+
+    const fetchImagesAndUpdateProducts = async () => {
+      if (!data) return;
+      if (data.length === 0) {
+        if (active) {
+          setProducts([]);
+          setIsLoading(false);
+        }
+        return;
+      }
+
+      const updatedProducts = await Promise.all(
+        data.map(async (product) => {
+          try {
+            const response = await axios.get(
+              `${API_BASE_URL}/api/product/${product.id}/image`,
+              { responseType: "blob" }
+            );
+            const imageUrl = URL.createObjectURL(response.data);
+            return { ...product, imageUrl };
+          } catch {
+            return { ...product, imageUrl: "" };
+          }
+        })
+      );
+
+      if (active) {
         setProducts(updatedProducts);
-      };
+        setIsLoading(false);
+      }
+    };
 
-      fetchImagesAndUpdateProducts();
-    }
+    fetchImagesAndUpdateProducts();
+    return () => {
+      active = false;
+    };
   }, [data]);
 
   const filteredProducts = selectedCategory
-    ? products.filter((product) => product.category === selectedCategory)
+    ? products.filter(
+        (product) =>
+          product.category?.toLowerCase() === selectedCategory.toLowerCase()
+      )
     : products;
+
+  const handleAdd = (e, product) => {
+    e.preventDefault();
+    e.stopPropagation();
+    addToCart(product);
+    setAddedId(product.id);
+    setTimeout(() => {
+      setAddedId((prev) => (prev === product.id ? null : prev));
+    }, 1200);
+  };
 
   if (isError) {
     return (
-      <h2 className="text-center" style={{ padding: "10rem" }}>
-        Something went wrong...
-      </h2>
+      <section className="store-container">
+        <div className="empty-state">
+          <i className="bi bi-wifi-off empty-state-icon"></i>
+          <h2>Unable to reach store server</h2>
+          <p>
+            The backend may be waking up. Refresh in a few seconds to load the
+            catalog.
+          </p>
+        </div>
+      </section>
     );
   }
+
   return (
-    <>
-      <div className="grid">
-        {filteredProducts.length === 0 ? (
-          <div className="empty-state text-center">
-            <i className="bi bi-box-seam empty-state-icon"></i>
-            <h2 className="mt-3 mb-1">No Products Available</h2>
-            <p className="text-muted mb-0">
-              Add a product from the navigation bar to get started.
-            </p>
-          </div>
-        ) : (
-          filteredProducts.map((product) => {
-            const { id, brand, name, price, imageUrl } = product;
+    <section className="store-container">
+      <div className="store-header">
+        <div>
+          <span className="store-eyebrow">ShopPulse Catalog</span>
+          <h1 className="store-title">Curated Hardware &amp; Essentials</h1>
+          <p className="store-subtitle">
+            Thoughtfully selected tech, audio, wearables, toys, and everyday
+            carry.
+          </p>
+        </div>
+        <div className="store-count">
+          {filteredProducts.length}{" "}
+          {filteredProducts.length === 1 ? "item" : "items"}
+        </div>
+      </div>
+
+      <div className="category-bar" role="tablist" aria-label="Product categories">
+        {CATEGORIES.map((category) => {
+          const isAll = category === "All";
+          const isActive = isAll
+            ? !selectedCategory
+            : selectedCategory?.toLowerCase() === category.toLowerCase();
+          return (
+            <button
+              key={category}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`category-pill ${isActive ? "active" : ""}`}
+              onClick={() => onSelectCategory(isAll ? "" : category)}
+            >
+              {category}
+            </button>
+          );
+        })}
+      </div>
+
+      {isLoading ? (
+        <div className="empty-state">
+          <p>Loading catalog…</p>
+        </div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="empty-state">
+          <i className="bi bi-box-seam empty-state-icon"></i>
+          <h2>No products in this category</h2>
+          <p>Select another category or add a new product from the header.</p>
+        </div>
+      ) : (
+        <div className="product-grid">
+          {filteredProducts.map((product) => {
+            const { id, brand, name, price, category, imageUrl } = product;
             const isAvailable = product.available ?? product.productAvailable;
+            const justAdded = addedId === id;
+
             return (
-              <div
-                className={`card product-grid-card mb-3 ${
-                  !isAvailable ? "out-of-stock" : ""
+              <article
+                className={`product-card-item ${
+                  !isAvailable ? "is-unavailable" : ""
                 }`}
                 key={id}
               >
-                <Link
-                  to={`/product/${id}`}
-                  className="product-card-link"
-                >
-                  <div className="product-image-wrapper">
-                    <img
-                      src={imageUrl}
-                      alt={name}
-                      className="product-card-img"
-                    />
-                    <span
-                      className={`stock-badge ${
-                        isAvailable ? "in-stock" : "out-stock"
-                      }`}
-                    >
-                      {isAvailable ? "In Stock" : "Out of Stock"}
-                    </span>
+                <Link to={`/product/${id}`} className="product-card-link">
+                  <div className="product-image-frame">
+                    {imageUrl ? (
+                      <img
+                        src={imageUrl}
+                        alt={name}
+                        className="product-card-img"
+                      />
+                    ) : (
+                      <div className="image-fallback">
+                        <i className="bi bi-image"></i>
+                      </div>
+                    )}
                   </div>
-                  <div className="card-body product-card-body">
-                    <div>
-                      <h5 className="card-title product-card-title">
-                        {name.toUpperCase()}
-                      </h5>
-                      <span className="card-brand">{"~ " + brand}</span>
+
+                  <div className="product-card-content">
+                    <div className="product-meta-row">
+                      <span className="product-category-label">{category}</span>
+                      <span
+                        className={`stock-status ${
+                          isAvailable ? "in-stock" : "out-stock"
+                        }`}
+                      >
+                        <span className="stock-dot" />
+                        {isAvailable ? "In stock" : "Out of stock"}
+                      </span>
                     </div>
-                    <div className="product-card-footer">
-                      <h5 className="card-text product-card-price">
-                        {"$" + price}
-                      </h5>
+
+                    <h2 className="product-title">{name}</h2>
+                    <p className="product-brand">{brand}</p>
+
+                    <div className="product-bottom-row">
+                      <span className="product-price-tag">
+                        ${Number(price).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+
                       <button
-                        className="btn btn-primary w-100 add-cart-btn"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          addToCart(product);
-                        }}
+                        type="button"
+                        className={`add-bag-btn ${justAdded ? "added" : ""}`}
+                        onClick={(e) => handleAdd(e, product)}
                         disabled={!isAvailable}
                       >
-                        {isAvailable ? "Add to Cart" : "Out of Stock"}
+                        {!isAvailable
+                          ? "Sold out"
+                          : justAdded
+                          ? "Added"
+                          : "Add to bag"}
                       </button>
                     </div>
                   </div>
                 </Link>
-              </div>
+              </article>
             );
-          })
-        )}
-      </div>
-    </>
+          })}
+        </div>
+      )}
+    </section>
   );
 };
 
