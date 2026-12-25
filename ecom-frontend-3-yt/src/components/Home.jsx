@@ -69,12 +69,12 @@ const Home = ({ selectedCategory }) => {
           </div>
         ) : (
           filteredProducts.map((product) => {
-            const { id, brand, name, price, productAvailable, imageUrl } =
-              product;
+            const { id, brand, name, price, imageUrl } = product;
+            const isAvailable = product.available ?? product.productAvailable;
             return (
               <div
                 className={`card product-grid-card mb-3 ${
-                  !productAvailable ? "out-of-stock" : ""
+                  !isAvailable ? "out-of-stock" : ""
                 }`}
                 key={id}
               >
@@ -90,10 +90,10 @@ const Home = ({ selectedCategory }) => {
                     />
                     <span
                       className={`stock-badge ${
-                        productAvailable ? "in-stock" : "out-stock"
+                        isAvailable ? "in-stock" : "out-stock"
                       }`}
                     >
-                      {productAvailable ? "In Stock" : "Out of Stock"}
+                      {isAvailable ? "In Stock" : "Out of Stock"}
                     </span>
                   </div>
                   <div className="card-body product-card-body">
@@ -113,9 +113,9 @@ const Home = ({ selectedCategory }) => {
                           e.preventDefault();
                           addToCart(product);
                         }}
-                        disabled={!productAvailable}
+                        disabled={!isAvailable}
                       >
-                        {productAvailable ? "Add to Cart" : "Out of Stock"}
+                        {isAvailable ? "Add to Cart" : "Out of Stock"}
                       </button>
                     </div>
                   </div>

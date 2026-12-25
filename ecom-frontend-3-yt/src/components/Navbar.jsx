@@ -35,7 +35,7 @@ const Navbar = ({ onSelectCategory, onSearch }) => {
       setShowSearchResults(true)
     try {
       const response = await axios.get(
-        `${API_BASE_URL}/api/products/search?name=${value}`
+        `${API_BASE_URL}/api/products/search?keyword=${encodeURIComponent(value)}`
       );
       setSearchResults(response.data);
       setNoResults(response.data.length === 0);
